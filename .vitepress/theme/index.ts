@@ -7,6 +7,7 @@ import SwagCopyMarkdownLink from "../../src/components/SwagCopyMarkdownLink.vue"
 //import SwagCopilotSidebar from "../../src/components/copilot/SwagCopilotSidebar.vue";
 import SwagCopilotMenu from "../../node_modules/vitepress-shopware-docs/src/shopware/components/copilot/SwagCopilotMenu.vue";
 import SwagBuildersNav from "../../src/components/SwagBuildersNav.vue";
+import {installClientErrorReporter} from "./clientErrorReporter";
 import "./style.scss";
 
 export default {
@@ -36,6 +37,7 @@ export default {
             ],*/
         },
         enhanceApp: async ({ app, projectPath }) => {
+            installClientErrorReporter()
             try {
               const enhanceApp = await import("../../src/frontends/_source/apps/docs/.vitepress/theme.hub.ts")
               enhanceApp.default({

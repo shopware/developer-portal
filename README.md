@@ -57,3 +57,32 @@ or similar solution.
 | [Tests](./TESTS.md)                                                                                        | Walkthrough for tests                                                                     |
 | [FAQ](./FAQ.md)                                                                                            | Frequently asked questions                                                                |
 | [DevContainer](./DEV-CONTAINER.md)                                                                         | Using Shopware Docs with DevContainer                                                     |
+# Telemetry (DataWolfi)
+
+`middleware.ts` in the project root is a [Vercel Routing Middleware](https://vercel.com/docs/routing-middleware)
+(file convention, Node.js runtime). It sends reach data and browser error logs to DataWolfi
+(`telemetry.shopware.build`), which classifies traffic (humans, bots, AI crawlers, AI agents), builds sessions,
+pseudonymizes visitors and anonymizes IPs.
+
+- **Access entries:** one entry per page request (extensionless paths, `.html`, `.md`, `llms.txt`, `llms-full.txt`,
+  `robots.txt`, `sitemap.xml`) to `POST {DATAWOLFI_URL}/ingest/access`. Assets under `/assets/`, scripts, styles,
+  images, fonts and search index files are excluded by `config.matcher`. Query strings are never sent.
+- **Browser errors:** `.vitepress/theme/clientErrorReporter.ts` reports uncaught errors and unhandled promise
+  rejections (sampled per page load, capped) to the same-origin endpoint `POST /_telemetry/client-error`. The
+  middleware validates, caps and rate-limits the reports and forwards them to `POST {DATAWOLFI_URL}/ingest/logs`.
+  The log key stays on the server.
+
+Sending happens in `waitUntil()` after the response, with a 2 s timeout, and errors are swallowed. Without a key the
+corresponding feature is a no-op, so local, preview and fork deployments send nothing.
+
+Set these environment variables in the Vercel project (production only) and redeploy:
+
+| Variable               | Required | Default                           | Description                                 |
+|------------------------|----------|-----------------------------------|---------------------------------------------|
+| `DATAWOLFI_INGEST_KEY` | yes      |                                   | Ingest key for access entries (secret)      |
+| `DATAWOLFI_SOURCE`     | no       | `shopware-devdocs-edge`           | DataWolfi source for access entries         |
+| `DATAWOLFI_LOG_KEY`    | yes      |                                   | Ingest key for browser error logs (secret)  |
+| `DATAWOLFI_LOG_SOURCE` | no       | `shopware-devdocs`                | DataWolfi source for browser error logs     |
+| `DATAWOLFI_URL`        | no       | `https://telemetry.shopware.build` | DataWolfi base URL                          |
+
+Unit tests: `pnpm run test:unit`.
