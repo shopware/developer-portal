@@ -128,6 +128,9 @@ jobs:
           path: src
 
       - name: Build project
+        env:
+          DATAWOLFI_INGEST_KEY: ${{ secrets.DATAWOLFI_INGEST_KEY }}
+          DATAWOLFI_LOG_KEY: ${{ secrets.DATAWOLFI_LOG_KEY }}
         run: |
           export NODE_OPTIONS="--max-old-space-size=12288"
           export USERCENTRICS="65ynhGFvE"
