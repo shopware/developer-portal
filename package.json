@@ -27,7 +27,7 @@
     "@vue-flow/core": "^1.48.2",
     "cross-env": "^10.1.0",
     "jsdom": "^29.1.1",
-    "terser": "^5.47.1",
+    "terser": "^5.51.3",
     "ts-dox": "^0.1.0",
     "unplugin-export-collector": "^0.6.0",
     "vite-bundle-visualizer": "^1.2.1",
