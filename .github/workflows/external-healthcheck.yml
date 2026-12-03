@@ -182,10 +182,8 @@ jobs:
           unzip -o full-build.zip
           ls -la .vitepress/dist
 
-      - name: Install Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: '.nvmrc'
+      - name: Install Node.js, pnpm and dependencies
+        uses: ./.github/actions/checkout-install
 
       - name: Install Vercel CLI
         run: npm install -g vercel@latest
