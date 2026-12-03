@@ -8,3 +8,5 @@ E2E tests make sure all docs repositories are properly embedded and that all lay
   docs repositories to be embedded (with an error in the console)
 - `test:regression` - run visual regression tests for all embedded pages
 - `test:crawl` - run crawler tests to make sure all internal links are accessible
+- `test:unit` - runs unit tests in `./__tests__/unit/` for pure helpers (DataWolfi middleware and client error
+  reporter), no embedded docs or browser needed
