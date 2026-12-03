@@ -95,7 +95,7 @@ function sendReport(payload: ClientErrorPayload): void {
     body: JSON.stringify(payload),
     credentials: 'omit',
     keepalive: true,
-  }).catch(() => undefined);
+  }).catch(console.error);
 }
 
 let installed = false;
