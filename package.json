@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "test": "vitest run -r __tests__/e2e",
+    "test:unit": "vitest run -r __tests__/unit",
     "test:regression": "VITE_TEST_BUILD=1 REGRESSION=1 vitest run regression -r __tests__/e2e",
     "test:crawl": "export NODE_OPTIONS=\"--max-old-space-size=12288\" && VITE_TEST_BUILD=0 CRAWL=1 vitest run crawl -r __tests__/e2e",
     "test:build": "VITE_TEST_BUILD=1 vitest run -r __tests__/e2e",
@@ -31,7 +32,7 @@
     "unplugin-export-collector": "^0.6.0",
     "vite-bundle-visualizer": "^1.2.1",
     "vitepress": "^1.6.4",
-    "vitepress-shopware-docs": "^1.3.7",
+    "vitepress-shopware-docs": "catalog:",
     "vue": "^3.5.34"
   },
   "devDependencies": {
@@ -60,7 +61,7 @@
     "@types/jest": "^30.0.0",
     "@types/markdown-it": "^14.1.2",
     "@types/mocha": "^10.0.6",
-    "@types/node": "^25.9.1",
+    "@types/node": "^26.6.10",
     "@types/shell-escape": "^0.2.3",
     "@types/uuid": "^10.0.0",
     "@vitejs/plugin-vue": "^5.0.3",
@@ -111,25 +112,8 @@
     "vitest": "^2.0.5",
     "vue-instantsearch": "^4.17.0"
   },
-  "pnpm": {
-    "peerDependencyRules": {
-      "ignoreMissing": [
-        "@algolia/client-search",
-        "react",
-        "react-dom",
-        "@types/react",
-        "@stoplight/mosaic-code-viewer",
-        "mkdirp",
-        "vite"
-      ]
-    },
-    "patchedDependencies": {
-      "vitepress-shopware-docs": "patches/vitepress-shopware-docs.patch",
-      "vitepress": "patches/vitepress.patch"
-    }
-  },
   "engines": {
-    "node": ">=24.6.0"
+    "node": ">=26.13.1"
   },
-  "packageManager": "pnpm@10.17.0"
+  "packageManager": "pnpm@12.23.0"
 }
