@@ -11,6 +11,11 @@ import middleware, {
   parseClientErrorReport,
   RateLimiter,
   readConfig,
+  REJECTED_PAUSE_MS,
+  FAILURE_PAUSE_MS,
+  FAILURES_BEFORE_PAUSE,
+  send,
+  SendBreaker,
   stripQuery,
   trackAccess,
   userAgentFamily,
@@ -361,5 +366,59 @@ describe("middleware", () => {
   it("never throws on odd requests", async () => {
     const request = {url: "not a url", headers: new Headers(), method: "GET"} as unknown as Request;
     await expect(middleware(request)).resolves.toBeUndefined();
+  });
+});
+
+describe("send breaker", () => {
+  const url = "https://telemetry.example/ingest/access";
+
+  function clock(start = 1_000_000) {
+    let now = start;
+    return {now: () => now, advance: (ms: number) => { now += ms; }};
+  }
+
+  it("pauses after the key is rejected and resumes later", async () => {
+    const time = clock();
+    const breaker = new SendBreaker(time.now);
+    const rejecting = vi.fn(async () => new Response(null, {status: 403}));
+
+    await send(url, KEY, {}, rejecting, breaker);
+    await send(url, KEY, {}, rejecting, breaker);
+    expect(rejecting).toHaveBeenCalledTimes(1);
+
+    time.advance(REJECTED_PAUSE_MS);
+    await send(url, KEY, {}, rejecting, breaker);
+    expect(rejecting).toHaveBeenCalledTimes(2);
+  });
+
+  it("pauses after repeated network failures only", async () => {
+    const time = clock();
+    const breaker = new SendBreaker(time.now);
+    const failing = vi.fn(async () => { throw new Error("timeout"); });
+
+    for (let i = 0; i < FAILURES_BEFORE_PAUSE; i++) {
+      await send(url, KEY, {}, failing, breaker);
+    }
+    expect(failing).toHaveBeenCalledTimes(FAILURES_BEFORE_PAUSE);
+
+    await send(url, KEY, {}, failing, breaker);
+    expect(failing).toHaveBeenCalledTimes(FAILURES_BEFORE_PAUSE);
+
+    time.advance(FAILURE_PAUSE_MS);
+    await send(url, KEY, {}, failing, breaker);
+    expect(failing).toHaveBeenCalledTimes(FAILURES_BEFORE_PAUSE + 1);
+  });
+
+  it("resets the failure count after a success", async () => {
+    const breaker = new SendBreaker(clock().now);
+    const failing = vi.fn(async () => { throw new Error("timeout"); });
+
+    for (let i = 0; i < FAILURES_BEFORE_PAUSE - 1; i++) {
+      await send(url, KEY, {}, failing, breaker);
+    }
+    await send(url, KEY, {}, okFetch(), breaker);
+    await send(url, KEY, {}, failing, breaker);
+
+    expect(breaker.isOpen()).toBe(false);
   });
 });

@@ -72,8 +72,10 @@ pseudonymizes visitors and anonymizes IPs.
   middleware validates, caps and rate-limits the reports and forwards them to `POST {DATAWOLFI_URL}/ingest/logs`.
   The log key stays on the server.
 
-Sending happens in `waitUntil()` after the response, with a 2 s timeout, and errors are swallowed. Without a key the
-corresponding feature is a no-op, so local, preview and fork deployments send nothing.
+Sending happens in `waitUntil()` after the response, with a 1 s timeout, and errors are swallowed. Without a key the
+corresponding feature is a no-op, so local, preview and fork deployments send nothing. If DataWolfi rejects the key
+(401/403), an instance stops sending for 10 minutes; after 5 failures in a row it pauses for 1 minute. `vercel.json`
+enables Fluid compute, so the wait for DataWolfi is not billed as active CPU.
 
 Set these environment variables in the Vercel project (production only) and redeploy:
 
