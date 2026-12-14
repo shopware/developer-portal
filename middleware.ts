@@ -6,7 +6,10 @@
  *    (`POST {DATAWOLFI_URL}/ingest/logs`), so the log key never reaches the browser.
  *
  * Every other request passes through unchanged. All network work runs in `context.waitUntil()` after the response
- * has been handed back to Vercel, has a 2 s timeout and swallows every error. Without keys the middleware is a no-op.
+ * has been handed back to Vercel, has a 1 s timeout and swallows every error. Without keys the middleware is a no-op.
+ * When DataWolfi rejects the key (401/403) or does not answer, sending pauses for a few minutes per instance, so a
+ * wrong key or an outage does not keep every page request waiting. The project runs on Fluid compute (vercel.json),
+ * where the wait for DataWolfi is not billed as active CPU.
  *
  * The file has no runtime dependencies on purpose: the production deployment runs `vercel build` without
  * installing node_modules, so `@vercel/functions` would not be resolvable. `context.waitUntil()` is the documented
@@ -74,7 +77,10 @@ export const CLIENT_ERROR_PATH = '/_telemetry/client-error';
 export const DEFAULT_URL = 'https://telemetry.shopware.build';
 export const DEFAULT_ACCESS_SOURCE = 'shopware-devdocs-edge';
 export const DEFAULT_LOG_SOURCE = 'shopware-devdocs';
-export const SEND_TIMEOUT_MS = 2000;
+export const SEND_TIMEOUT_MS = 1000;
+export const REJECTED_PAUSE_MS = 10 * 60 * 1000;
+export const FAILURE_PAUSE_MS = 60 * 1000;
+export const FAILURES_BEFORE_PAUSE = 5;
 export const MAX_REPORT_BYTES = 4096;
 export const RATE_LIMIT_PER_MINUTE = 20;
 
@@ -297,8 +303,45 @@ export class RateLimiter {
 
 type Fetch = typeof fetch;
 
-/** Posts JSON to DataWolfi with a timeout. Never throws. */
-export async function send(url: string, key: string, body: unknown, fetchImpl: Fetch = fetch): Promise<void> {
+/**
+ * Per instance pause after DataWolfi rejected the key or failed several times in a row. With Fluid compute one
+ * instance serves many requests, so a misconfigured key costs one request per pause instead of one per page view.
+ */
+export class SendBreaker {
+  private pausedUntil = 0;
+  private failures = 0;
+
+  constructor(private readonly now: () => number = Date.now) {}
+
+  isOpen(): boolean {
+    return this.now() < this.pausedUntil;
+  }
+
+  succeeded(): void {
+    this.failures = 0;
+  }
+
+  rejected(): void {
+    this.failures = 0;
+    this.pausedUntil = this.now() + REJECTED_PAUSE_MS;
+  }
+
+  failed(): void {
+    this.failures += 1;
+    if (this.failures >= FAILURES_BEFORE_PAUSE) {
+      this.failures = 0;
+      this.pausedUntil = this.now() + FAILURE_PAUSE_MS;
+    }
+  }
+}
+
+const breaker = new SendBreaker();
+
+/** Posts JSON to DataWolfi with a timeout. Never throws. Skips sending while the breaker is open. */
+export async function send(url: string, key: string, body: unknown, fetchImpl: Fetch = fetch, sendBreaker: SendBreaker = breaker): Promise<void> {
+  if (sendBreaker.isOpen()) {
+    return;
+  }
   try {
     const response = await fetchImpl(url, {
       method: 'POST',
@@ -309,11 +352,19 @@ export async function send(url: string, key: string, body: unknown, fetchImpl: F
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
     });
-    if (!response.ok) {
-      console.warn(`DataWolfi ingest returned ${response.status}`);
+    if (response.status === 401 || response.status === 403) {
+      sendBreaker.rejected();
+      console.warn(`DataWolfi rejected the key (${response.status}), pausing for ${REJECTED_PAUSE_MS / 60000} minutes`);
+    } else if (response.status === 429 || response.status >= 500) {
+      sendBreaker.failed();
+    } else {
+      if (!response.ok) {
+        console.warn(`DataWolfi ingest returned ${response.status}`);
+      }
+      sendBreaker.succeeded();
     }
   } catch {
-    // telemetry must never affect the site
+    sendBreaker.failed();
   }
 }
 
