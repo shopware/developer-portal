@@ -22,6 +22,7 @@ items:
 <script setup>
 import SwagGetToKnow from "./components/SwagGetToKnow.vue";
 import SwagStartBuilding from "./components/SwagStartBuilding.vue";
+import SwagBuildWithAI from "./components/SwagBuildWithAI.vue";
 import SwagExtendShopware from "./components/SwagExtendShopware.vue";
 import SwagContribute from "./components/SwagContribute.vue";
 import SwagChangelogWrapper from "./components/SwagChangelogWrapper.vue";
@@ -121,6 +122,9 @@ cd my-shop && shopware-cli project dev
 
 <!-- START BUILDING -->
 <SwagStartBuilding class="my-20" id="Start" />
+
+<!-- BUILD WITH AI -->
+<SwagBuildWithAI class="my-20" id="BuildWithAI" />
 
 <hr class="my-20" />
 
